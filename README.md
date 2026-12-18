@@ -1,5 +1,7 @@
 # FScreen
 
+**THIS IS VERY SLOW AND BAD BUT IT IS SOMETHING. If you can create any improvements they will be welcomed**
+
 > **AI-generated.** This app was written by an AI agent (SubQ Savant, running
 > in OpenCode) and has not been through human code review or a security audit.
 >
