@@ -32,8 +32,11 @@ jobs:
           echo "Only the repository owner/admin may run the release workflow." >&2
           exit 1
 
+      - name: Match the repository object format
+        run: git config --global init.defaultObjectFormat sha256
+
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # GitHub SHA-256 repositories cannot be fetched by raw object id,
           # which is what a shallow checkout asks for.
