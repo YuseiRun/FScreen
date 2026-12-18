@@ -269,6 +269,27 @@ $ANDROID_HOME/build-tools/36.0.0/apksigner sign \
 **Never commit the `.jks`/`.keystore` file or `keystore.properties`** - both are
 ignored by `.gitignore`.
 
+## Publishing a release from GitHub Actions
+
+`.github/workflows/release.yml` is started manually: on GitHub go to
+**Actions → Release → Run workflow**, enter a tag (for example `v0.1.0`) and
+optionally mark it a pre-release. The workflow runs the tests, coverage and
+license gates, builds the signed release APK and attaches it to a new GitHub
+release.
+
+Add these repository secrets first (**Settings → Secrets and variables →
+Actions**):
+
+| Secret | Value |
+| --- | --- |
+| `FSCREEN_KEYSTORE_BASE64` | `base64 -w0 ~/.keystores/fscreen-release.jks` |
+| `FSCREEN_KEYSTORE_PASSWORD` | your keystore password |
+| `FSCREEN_KEY_ALIAS` | `fscreen` (optional, defaults to `fscreen`) |
+| `FSCREEN_KEY_PASSWORD` | optional when it equals the keystore password |
+
+Only the base64 form of the keystore is stored, as a secret - never commit the
+keystore itself.
+
 ## Installing and using
 
 1. Install the APK on the phone.

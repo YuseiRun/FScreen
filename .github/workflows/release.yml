@@ -1,0 +1,91 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release tag, e.g. v0.1.0"
+        required: true
+        type: string
+      prerelease:
+        description: "Mark as pre-release"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build signed APK and publish release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Restrict to repository admin
+        if: github.actor != github.repository_owner
+        run: |
+          echo "Only the repository owner/admin may run the release workflow." >&2
+          exit 1
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Set up Android SDK
+        run: |
+          if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+              "platforms;android-37.2" "build-tools;36.0.0" > /dev/null
+          fi
+
+      - name: Tests, coverage and license gates
+        run: ./gradlew :app:testDebugUnitTest :app:jacocoDebugCoverageVerification :app:verifyLicenses
+
+      - name: Decode signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.FSCREEN_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.FSCREEN_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "FSCREEN_KEYSTORE_BASE64 and FSCREEN_KEYSTORE_PASSWORD secrets are required" >&2
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/fscreen-release.jks"
+
+      - name: Build signed release APK
+        env:
+          FSCREEN_KEYSTORE: ${{ runner.temp }}/fscreen-release.jks
+          FSCREEN_KEYSTORE_PASSWORD: ${{ secrets.FSCREEN_KEYSTORE_PASSWORD }}
+          FSCREEN_KEY_ALIAS: ${{ secrets.FSCREEN_KEY_ALIAS }}
+          FSCREEN_KEY_PASSWORD: ${{ secrets.FSCREEN_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease
+
+      - name: Verify signature
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs \
+            app/build/outputs/apk/release/fscreen.apk
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          args=()
+          if [ "$PRERELEASE" = "true" ]; then args+=("--prerelease"); fi
+          gh release create "$VERSION" \
+            app/build/outputs/apk/release/fscreen.apk \
+            --title "FScreen $VERSION" \
+            --generate-notes \
+            "${args[@]}"

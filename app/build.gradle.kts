@@ -17,7 +17,8 @@ val keystoreProperties = Properties().apply {
 }
 
 fun signingValue(property: String, env: String): String? =
-    keystoreProperties.getProperty(property) ?: System.getenv(env)
+    keystoreProperties.getProperty(property)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(env)?.takeIf { it.isNotBlank() }
 
 android {
     namespace = "org.fscreen"
