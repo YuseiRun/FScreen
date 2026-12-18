@@ -1,0 +1,33 @@
+# Built artifacts
+.gradle/
+build/
+*/build/
+captures/
+.externalNativeBuild/
+.cxx/
+.kotlin/
+
+# Local configuration (machine-specific SDK path)
+local.properties
+
+# IDE files
+.idea/
+*.iml
+*.ipr
+*.iws
+.navigation/
+
+# Signing material
+*.jks
+*.keystore
+keystore.properties
+
+# Generated output that should not be tracked
+*.apk
+*.aab
+*.hprof
+output-metadata.json
+
+# OS files
+.DS_Store
+Thumbs.db

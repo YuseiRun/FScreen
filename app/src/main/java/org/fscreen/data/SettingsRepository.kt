@@ -1,0 +1,84 @@
+package org.fscreen.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.dataStore by preferencesDataStore(name = "fscreen_settings")
+
+enum class CaptureMode { ENTIRE_SCREEN, SINGLE_APP }
+
+enum class AudioSource { APP_AUDIO, MICROPHONE, OFF }
+
+data class AppSettings(
+    val favorites: List<Receiver> = emptyList(),
+    val recent: Receiver? = null,
+    val captureMode: CaptureMode = CaptureMode.ENTIRE_SCREEN,
+    val audioSource: AudioSource = AudioSource.APP_AUDIO,
+)
+
+class SettingsRepository(private val context: Context) {
+    private object Keys {
+        val FAVORITES = stringPreferencesKey("favorites")
+        val RECENT = stringPreferencesKey("recent")
+        val CAPTURE_MODE = stringPreferencesKey("capture_mode")
+        val AUDIO_SOURCE = stringPreferencesKey("audio_source")
+    }
+
+    val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
+        AppSettings(
+            favorites = Receiver.decodeList(prefs[Keys.FAVORITES]),
+            recent = prefs[Keys.RECENT]?.let { raw ->
+                Receiver.decodeList("[$raw]").firstOrNull()
+            },
+            captureMode = prefs[Keys.CAPTURE_MODE]
+                ?.let { runCatching { CaptureMode.valueOf(it) }.getOrNull() }
+                ?: CaptureMode.ENTIRE_SCREEN,
+            audioSource = prefs[Keys.AUDIO_SOURCE]
+                ?.let { runCatching { AudioSource.valueOf(it) }.getOrNull() }
+                ?: AudioSource.APP_AUDIO,
+        )
+    }
+
+    suspend fun snapshot(): AppSettings = settings.first()
+
+    suspend fun toggleFavorite(receiver: Receiver) {
+        context.dataStore.edit { prefs ->
+            val current = Receiver.decodeList(prefs[Keys.FAVORITES])
+            val without = current.filterNot { it.id == receiver.id }
+            val updated = if (without.size == current.size) current + receiver else without
+            prefs[Keys.FAVORITES] = Receiver.encodeList(updated)
+        }
+    }
+
+    /** Refresh a favorite's address/name/protocol after a successful connection. */
+    suspend fun refreshFavorite(receiver: Receiver) {
+        context.dataStore.edit { prefs ->
+            val current = Receiver.decodeList(prefs[Keys.FAVORITES])
+            val index = current.indexOfFirst { it.id == receiver.id }
+            if (index >= 0) {
+                val updated = current.toMutableList()
+                updated[index] = receiver
+                prefs[Keys.FAVORITES] = Receiver.encodeList(updated)
+            }
+        }
+    }
+
+    suspend fun rememberRecent(receiver: Receiver) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.RECENT] = receiver.toJson().toString()
+        }
+    }
+
+    suspend fun setCaptureMode(mode: CaptureMode) {
+        context.dataStore.edit { it[Keys.CAPTURE_MODE] = mode.name }
+    }
+
+    suspend fun setAudioSource(source: AudioSource) {
+        context.dataStore.edit { it[Keys.AUDIO_SOURCE] = source.name }
+    }
+}
