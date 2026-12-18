@@ -64,7 +64,7 @@ class CastService : Service() {
         val frameRate = intent.getStringExtra(EXTRA_FRAME_RATE)
             ?.let { runCatching { StreamFrameRate.valueOf(it) }.getOrNull() }
             ?: StreamFrameRate.AUTO
-        val catchUp = intent.getBooleanExtra(EXTRA_CATCH_UP, true)
+        val catchUp = intent.getBooleanExtra(EXTRA_CATCH_UP, false)
         val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
         @Suppress("DEPRECATION")
         val resultData = intent.getParcelableExtra<Intent>(EXTRA_RESULT_DATA)

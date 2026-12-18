@@ -39,7 +39,7 @@ data class AppSettings(
     val audioSource: AudioSource = AudioSource.APP_AUDIO,
     val quality: StreamQuality = StreamQuality.AUTO,
     val frameRate: StreamFrameRate = StreamFrameRate.AUTO,
-    val catchUp: Boolean = true,
+    val catchUp: Boolean = false,
 )
 
 class SettingsRepository(private val context: Context) {
@@ -71,7 +71,7 @@ class SettingsRepository(private val context: Context) {
             frameRate = prefs[Keys.FRAME_RATE]
                 ?.let { runCatching { StreamFrameRate.valueOf(it) }.getOrNull() }
                 ?: StreamFrameRate.AUTO,
-            catchUp = prefs[Keys.CATCH_UP] ?: true,
+            catchUp = prefs[Keys.CATCH_UP] ?: false,
         )
     }
 

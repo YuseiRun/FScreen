@@ -16,6 +16,8 @@ class TsMuxer(private val sink: (ByteArray) -> Unit) {
 
     @Volatile
     private var resyncPending = false
+    @Volatile
+    private var resyncDeadlineNanos = 0L
 
     /**
      * Catch-up: drop everything until the next video keyframe, then restart the
@@ -23,6 +25,7 @@ class TsMuxer(private val sink: (ByteArray) -> Unit) {
      * recover cleanly instead of showing torn frames.
      */
     fun requestResync() {
+        resyncDeadlineNanos = System.nanoTime() + RESYNC_TIMEOUT_NANOS
         resyncPending = true
     }
 
@@ -36,6 +39,7 @@ class TsMuxer(private val sink: (ByteArray) -> Unit) {
     /** Reset continuity/PCR state so a newly connected client joins cleanly. */
     fun startStream() {
         synchronized(lock) {
+            resyncPending = false
             continuity.fill(0)
             lastPcr90 = -1
             videoFrames = 0
@@ -47,13 +51,19 @@ class TsMuxer(private val sink: (ByteArray) -> Unit) {
     fun writeVideo(ptsUs: Long, data: ByteArray, keyFrame: Boolean, csd: ByteArray? = null) {
         synchronized(lock) {
             if (resyncPending) {
-                if (!keyFrame) return
-                resyncPending = false
-                continuity.fill(0)
-                lastPcr90 = -1
-                videoFrames = 1
-                writeSection(PID_PAT, buildPat())
-                writeSection(PID_PMT, buildPmt())
+                if (System.nanoTime() > resyncDeadlineNanos) {
+                    // Never stall the stream for ever waiting for a keyframe.
+                    resyncPending = false
+                } else if (!keyFrame) {
+                    return
+                } else {
+                    resyncPending = false
+                    continuity.fill(0)
+                    lastPcr90 = -1
+                    videoFrames = 1
+                    writeSection(PID_PAT, buildPat())
+                    writeSection(PID_PMT, buildPmt())
+                }
             }
             val pts90 = to90k(ptsUs)
             if (videoFrames % 30L == 0L) {
@@ -293,6 +303,7 @@ class TsMuxer(private val sink: (ByteArray) -> Unit) {
         private const val PID_VIDEO = 0x101
         private const val PID_AUDIO = 0x102
         private const val PCR_INTERVAL_90K = 36_000L // 400 ms
+        private const val RESYNC_TIMEOUT_NANOS = 2_000_000_000L
         private val AUD = byteArrayOf(0x00, 0x00, 0x00, 0x01, 0x09, 0xF0.toByte())
 
         fun crc32Mpeg(data: ByteArray): Int {

@@ -263,7 +263,7 @@ fun HomeScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Catch up", style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "Drops frames to stay live. Recommended to keep on.",
+                        "Drops frames to catch up. Can cause brief glitches on some receivers - turn on only if you prefer lower latency.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
