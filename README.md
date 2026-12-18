@@ -181,17 +181,52 @@ keyAlias=fscreen
 keyPassword=your-password
 ```
 
-### 3. Build and verify
+### 3. Build the release APK
 
 ```bash
 ./gradlew :app:assembleRelease
+```
+
+The APK is written to `app/build/outputs/apk/release/fscreen.apk`. Release builds
+have R8 minification and resource shrinking enabled.
+
+If the credentials from step 2 are available, the APK is signed with your
+keystore. If they are not, Gradle still builds the APK, but it is **unsigned** -
+`apksigner verify` reports `DOES NOT VERIFY`, and it cannot be installed. That
+is still useful to check that the release build compiles.
+
+Verify a signed APK:
+
+```bash
 $ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs \
   app/build/outputs/apk/release/fscreen.apk
 ```
 
-A release APK cannot be installed over the debug-signed app - uninstall the
-debug build first. Every later release must use the same keystore so updates
-install over the previous version.
+Install it:
+
+```bash
+adb install -r app/build/outputs/apk/release/fscreen.apk
+```
+
+A release APK cannot be installed over the debug-signed app - the signatures
+differ. Uninstall the debug build first:
+
+```bash
+adb uninstall org.fscreen
+```
+
+Every later release must use the same keystore so updates install over the
+previous version.
+
+If you prefer not to put the password in an env var or properties file, you can
+sign the unsigned APK manually (apksigner prompts for the password):
+
+```bash
+$ANDROID_HOME/build-tools/36.0.0/apksigner sign \
+  --ks ~/.keystores/fscreen-release.jks \
+  --out fscreen-signed.apk \
+  app/build/outputs/apk/release/fscreen.apk
+```
 
 **Never commit the `.jks`/`.keystore` file or `keystore.properties`** - both are
 ignored by `.gitignore`.
@@ -247,4 +282,4 @@ Third-party components:
 - AndroidX, Jetpack Compose, Kotlin, kotlinx-coroutines, FlatBuffers Java
   runtime and Material Icons: Apache 2.0.
 - The launcher icon is original artwork drawn for this project; the cast and
-  star tile icons are Material Design icon paths (Apache 2.0).
+  heart glyphs are based on Material Design icon paths (Apache 2.0).
