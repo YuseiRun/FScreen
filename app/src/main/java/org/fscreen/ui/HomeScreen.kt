@@ -21,8 +21,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -39,6 +44,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -61,6 +67,8 @@ import org.fscreen.data.AppSettings
 import org.fscreen.data.AudioSource
 import org.fscreen.data.CaptureMode
 import org.fscreen.data.Receiver
+import org.fscreen.data.StreamFrameRate
+import org.fscreen.data.StreamQuality
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,6 +90,9 @@ fun HomeScreen(
     onStop: () -> Unit,
     onCaptureModeChange: (CaptureMode) -> Unit,
     onAudioSourceChange: (AudioSource) -> Unit,
+    onQualityChange: (StreamQuality) -> Unit,
+    onFrameRateChange: (StreamFrameRate) -> Unit,
+    onCatchUpChange: (Boolean) -> Unit,
     onAddReceiver: (Receiver) -> Unit,
 ) {
     val snackbar = remember { SnackbarHostState() }
@@ -223,6 +234,41 @@ fun HomeScreen(
                     shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
                     label = { Text("Off") },
                 )
+            }
+
+            Text(
+                "Stream",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SettingDropdown(
+                    label = "Quality",
+                    options = StreamQuality.entries,
+                    selected = settings.quality,
+                    display = { it.label },
+                    onSelect = onQualityChange,
+                    modifier = Modifier.weight(1f),
+                )
+                SettingDropdown(
+                    label = "Frame rate",
+                    options = StreamFrameRate.entries,
+                    selected = settings.frameRate,
+                    display = { it.label },
+                    onSelect = onFrameRateChange,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Catch up", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Drops frames to stay live. Recommended to keep on.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = settings.catchUp, onCheckedChange = onCatchUpChange)
             }
 
             HorizontalDivider()
@@ -460,4 +506,47 @@ private fun protocolLabel(protocol: Int): String = when {
     protocol == 3 -> "FCast v3 · live stream"
     protocol > 0 -> "FCast v$protocol"
     else -> "FCast"
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> SettingDropdown(
+    label: String,
+    options: List<T>,
+    selected: T,
+    display: (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+        modifier = modifier,
+    ) {
+        OutlinedTextField(
+            value = display(selected),
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                .fillMaxWidth(),
+        )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(display(option)) },
+                    onClick = {
+                        onSelect(option)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
 }

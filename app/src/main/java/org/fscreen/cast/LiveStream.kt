@@ -9,8 +9,8 @@ import java.util.concurrent.TimeUnit
  * buffered so a slow client never blocks the encoder; on overflow the buffered
  * data is dropped and a fresh keyframe is requested.
  */
-class LiveStream {
-    private val queue = ArrayBlockingQueue<ByteArray>(QUEUE_CAPACITY)
+class LiveStream(private val capacity: Int = 512) {
+    private val queue = ArrayBlockingQueue<ByteArray>(capacity)
     @Volatile private var output: OutputStream? = null
     private var writer: Thread? = null
     private val lock = Any()
@@ -76,9 +76,5 @@ class LiveStream {
             disconnect()
             if (wasCurrent) onClientDisconnected?.invoke()
         }
-    }
-
-    companion object {
-        private const val QUEUE_CAPACITY = 512
     }
 }

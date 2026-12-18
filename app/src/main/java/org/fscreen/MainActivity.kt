@@ -76,6 +76,15 @@ class MainActivity : ComponentActivity() {
                     onAudioSourceChange = { source ->
                         lifecycleScope.launch { app.settings.setAudioSource(source) }
                     },
+                    onQualityChange = { quality ->
+                        lifecycleScope.launch { app.settings.setQuality(quality) }
+                    },
+                    onFrameRateChange = { frameRate ->
+                        lifecycleScope.launch { app.settings.setFrameRate(frameRate) }
+                    },
+                    onCatchUpChange = { enabled ->
+                        lifecycleScope.launch { app.settings.setCatchUp(enabled) }
+                    },
                     onAddReceiver = { receiver ->
                         lifecycleScope.launch { app.settings.toggleFavorite(receiver) }
                     },

@@ -24,6 +24,8 @@ import org.fscreen.R
 import org.fscreen.data.AudioSource
 import org.fscreen.data.CaptureMode
 import org.fscreen.data.Receiver
+import org.fscreen.data.StreamFrameRate
+import org.fscreen.data.StreamQuality
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
@@ -56,6 +58,13 @@ class CastService : Service() {
         val audioSource = intent.getStringExtra(EXTRA_AUDIO_SOURCE)
             ?.let { runCatching { AudioSource.valueOf(it) }.getOrNull() }
             ?: AudioSource.APP_AUDIO
+        val quality = intent.getStringExtra(EXTRA_QUALITY)
+            ?.let { runCatching { StreamQuality.valueOf(it) }.getOrNull() }
+            ?: StreamQuality.AUTO
+        val frameRate = intent.getStringExtra(EXTRA_FRAME_RATE)
+            ?.let { runCatching { StreamFrameRate.valueOf(it) }.getOrNull() }
+            ?: StreamFrameRate.AUTO
+        val catchUp = intent.getBooleanExtra(EXTRA_CATCH_UP, true)
         val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
         @Suppress("DEPRECATION")
         val resultData = intent.getParcelableExtra<Intent>(EXTRA_RESULT_DATA)
@@ -103,6 +112,9 @@ class CastService : Service() {
                 receiver = receiver,
                 captureMode = captureMode,
                 audioSource = audioSource,
+                quality = quality,
+                frameRate = frameRate,
+                catchUp = catchUp,
                 onEnded = { reason ->
                     if (reason != null) Log.i(TAG, "Cast ended: $reason")
                     mainHandler.post { endSession() }
@@ -195,6 +207,9 @@ class CastService : Service() {
         const val EXTRA_RECEIVER = "receiver"
         const val EXTRA_CAPTURE_MODE = "capture_mode"
         const val EXTRA_AUDIO_SOURCE = "audio_source"
+        const val EXTRA_QUALITY = "quality"
+        const val EXTRA_FRAME_RATE = "frame_rate"
+        const val EXTRA_CATCH_UP = "catch_up"
 
         fun stop(context: Context) {
             context.stopService(Intent(context, CastService::class.java))
@@ -207,6 +222,9 @@ class CastService : Service() {
             receiver: Receiver,
             captureMode: CaptureMode,
             audioSource: AudioSource,
+            quality: StreamQuality,
+            frameRate: StreamFrameRate,
+            catchUp: Boolean,
         ) {
             val intent = Intent(context, CastService::class.java)
                 .setAction(ACTION_START)
@@ -215,6 +233,9 @@ class CastService : Service() {
                 .putExtra(EXTRA_RECEIVER, receiver.toJson().toString())
                 .putExtra(EXTRA_CAPTURE_MODE, captureMode.name)
                 .putExtra(EXTRA_AUDIO_SOURCE, audioSource.name)
+                .putExtra(EXTRA_QUALITY, quality.name)
+                .putExtra(EXTRA_FRAME_RATE, frameRate.name)
+                .putExtra(EXTRA_CATCH_UP, catchUp)
             ContextCompat.startForegroundService(context, intent)
         }
     }

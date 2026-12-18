@@ -42,7 +42,14 @@ class FcastV4Client(
     private val port: Int,
     private val fingerprint: String,
     private val listener: FcastListener,
+    private val tlsUpgrader: TlsUpgrader = TlsUpgrader { socket, host, port, fingerprint ->
+        upgradeToTls(socket, host, port, fingerprint)
+    },
 ) : FcastClient {
+
+    fun interface TlsUpgrader {
+        fun upgrade(socket: Socket, host: String, port: Int, fingerprint: String): Socket
+    }
 
     private val writeLock = Any()
     private val closed = AtomicBoolean(false)
@@ -75,18 +82,8 @@ class FcastV4Client(
                 return false
             }
 
-            val sslContext = SSLContext.getInstance("TLS")
-            sslContext.init(null, arrayOf<TrustManager>(PinnedTrustManager(fingerprint)), SecureRandom())
-            val sslSocket = sslContext.socketFactory
-                .createSocket(raw, address, port, true) as SSLSocket
-            val tls13 = sslSocket.supportedProtocols.filter { it == "TLSv1.3" }
-            if (tls13.isEmpty()) {
-                sslSocket.close()
-                return false
-            }
-            sslSocket.enabledProtocols = tls13.toTypedArray()
+            val sslSocket = tlsUpgrader.upgrade(raw, address, port, fingerprint)
             sslSocket.soTimeout = timeoutMs
-            sslSocket.startHandshake()
 
             socket = sslSocket
             output = BufferedOutputStream(sslSocket.getOutputStream())
@@ -197,7 +194,7 @@ class FcastV4Client(
         }
     }
 
-    private class PinnedTrustManager(private val expected: String) : X509TrustManager {
+    internal class PinnedTrustManager(private val expected: String) : X509TrustManager {
         override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
 
         override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
@@ -241,8 +238,7 @@ class FcastV4Client(
             return builder.sizedByteArray()
         }
 
-        internal fun buildSenderIntroduction(displayName: String, appVersion: String): ByteArray {
-            val builder = FlatBufferBuilder(256)
+        internal fun buildSenderIntroduction(displayName: String, appVersion: String): ByteArray {            val builder = FlatBufferBuilder(256)
             val displayNameOffset = builder.createString(displayName)
             val appNameOffset = builder.createString(displayName)
             val appVersionOffset = builder.createString(appVersion)
@@ -256,6 +252,17 @@ class FcastV4Client(
             val packet = Packet.createPacket(builder, Message.SenderIntroduction, introduction)
             builder.finish(packet)
             return builder.sizedByteArray()
+        }
+
+        internal fun upgradeToTls(raw: Socket, host: String, port: Int, fingerprint: String): SSLSocket {
+            val sslContext = SSLContext.getInstance("TLS")
+            sslContext.init(null, arrayOf<TrustManager>(PinnedTrustManager(fingerprint)), SecureRandom())
+            val sslSocket = sslContext.socketFactory.createSocket(raw, host, port, true) as SSLSocket
+            val tls13 = sslSocket.supportedProtocols.filter { it == "TLSv1.3" }
+            require(tls13.isNotEmpty()) { "TLS 1.3 is not supported on this device" }
+            sslSocket.enabledProtocols = tls13.toTypedArray()
+            sslSocket.startHandshake()
+            return sslSocket
         }
 
         private fun writePacket(output: OutputStream?, opcode: Int, body: ByteArray?): Boolean {            if (output == null) return false

@@ -42,6 +42,10 @@ with Kodi's add-on, which only implements media playback.
 - Entire-screen or single-app capture (single app requires Android 14+; the app
   is picked in the system dialog).
 - Audio from app playback (`AudioPlaybackCapture`), the microphone, or off.
+- Stream tuning: quality (Auto, 144p–1080p), frame rate (Auto, 15/24/30/60 fps)
+  and a catch-up toggle. Auto picks 720p30 once per cast and does not keep
+  re-evaluating. Catch-up drops frames to stay live and is on by default -
+  leaving it on is recommended.
 - mDNS receiver discovery, a /24 network scan for receivers that don't advertise
   over mDNS, plus manual IP entry (Kodi's address can always be added by hand).
 - Favorites (renamable) and a "most recent receiver" shortcut.
@@ -104,6 +108,35 @@ What is covered:
 ```bash
 ./gradlew :app:lintDebug
 ```
+
+### Coverage and license gates
+
+CI enforces both of these; they run locally the same way:
+
+```bash
+./gradlew :app:jacocoDebugCoverageVerification   # >= 90% line coverage
+./gradlew :app:verifyLicenses                    # permissive licenses only
+```
+
+The coverage gate covers the protocol clients, the TS muxer, the data model
+and the live-stream/HTTP server. UI, tiles, the foreground service and the
+capture pipeline need a device, so they are exercised manually rather than by
+JVM unit tests. The license gate checks every dependency shipped in the release
+APK against an allowlist (Apache, MIT, BSD-3-Clause).
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request:
+
+- builds the debug APK,
+- runs all unit tests,
+- runs Android lint,
+- enforces the 90% coverage gate,
+- enforces the license allowlist,
+- scans the repository for secrets with gitleaks.
+
+All tooling used is free and open source (Gradle, Android Gradle Plugin,
+JaCoCo, gitleaks, GitHub Actions).
 
 ### Optional emulator
 

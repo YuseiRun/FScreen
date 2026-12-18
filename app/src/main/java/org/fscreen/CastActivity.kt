@@ -19,6 +19,8 @@ import org.fscreen.cast.CastState
 import org.fscreen.data.AudioSource
 import org.fscreen.data.CaptureMode
 import org.fscreen.data.Receiver
+import org.fscreen.data.StreamFrameRate
+import org.fscreen.data.StreamQuality
 import org.json.JSONObject
 
 /**
@@ -29,6 +31,9 @@ class CastActivity : ComponentActivity() {
     private var receiver: Receiver? = null
     private var captureMode = CaptureMode.ENTIRE_SCREEN
     private var audioSource = AudioSource.APP_AUDIO
+    private var quality = StreamQuality.AUTO
+    private var frameRate = StreamFrameRate.AUTO
+    private var catchUp = true
 
     private val projectionLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -43,6 +48,9 @@ class CastActivity : ComponentActivity() {
                         receiver = target,
                         captureMode = captureMode,
                         audioSource = audioSource,
+                        quality = quality,
+                        frameRate = frameRate,
+                        catchUp = catchUp,
                     )
                 }
             } else {
@@ -86,6 +94,9 @@ class CastActivity : ComponentActivity() {
             val settings = app.settings.snapshot()
             captureMode = settings.captureMode
             audioSource = settings.audioSource
+            quality = settings.quality
+            frameRate = settings.frameRate
+            catchUp = settings.catchUp
             requestPermissionsThenProjection()
         }
     }

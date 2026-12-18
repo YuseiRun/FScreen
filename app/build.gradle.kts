@@ -1,8 +1,14 @@
 import java.util.Properties
+import com.github.jk1.license.render.JsonReportRenderer
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+import org.gradle.testing.jacoco.tasks.JacocoCoverageVerification
+import org.gradle.testing.jacoco.tasks.JacocoReport
 
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.github.jk1.dependency-license-report")
+    jacoco
 }
 
 val keystoreProperties = Properties().apply {
@@ -94,4 +100,117 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+}
+
+jacoco {
+    toolVersion = "0.8.16"
+}
+
+tasks.withType<Test>().configureEach {
+    configure<JacocoTaskExtension> {
+        isIncludeNoLocationClasses = true
+        excludes = listOf("jdk.internal.*")
+    }
+}
+
+// Coverage gate. Classes that need a device (UI, tiles, service, capture
+// pipeline, mDNS/network) are covered by manual/emulator testing, not JVM unit
+// tests, so they are outside this gate. The pure protocol/muxer/data classes
+// below must stay at or above 90% line coverage.
+val coverageClassIncludes = listOf(
+    "org/fscreen/fcast/FcastClient*",
+    "org/fscreen/fcast/FcastListener*",
+    "org/fscreen/fcast/FcastV3Client*",
+    "org/fscreen/fcast/FcastV4Client*",
+    "org/fscreen/data/Receiver*",
+    "org/fscreen/cast/TsMuxer*",
+    "org/fscreen/cast/Adts*",
+    "org/fscreen/cast/LiveStream*",
+    "org/fscreen/cast/LiveHttpServer*",
+)
+
+val coverageClassExcludes = listOf(
+    "org/fscreen/fcast/v4/flat/**",
+    "**/R.class",
+    "**/R\$*.class",
+    "**/BuildConfig.*",
+    "**/*\$WhenMappings*",
+)
+
+val jacocoClasses = files(
+    layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes"),
+    layout.buildDirectory.dir("intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes"),
+).map { dir ->
+    fileTree(dir) {
+        include(coverageClassIncludes)
+        exclude(coverageClassExcludes)
+    }
+}
+
+val jacocoExecutionData = layout.buildDirectory.file("jacoco/testDebugUnitTest.exec")
+
+tasks.register<JacocoReport>("jacocoDebugReport") {
+    dependsOn("testDebugUnitTest")
+    group = "verification"
+    description = "Unit-test coverage report for the protocol, muxer and data classes."
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
+    classDirectories.setFrom(jacocoClasses)
+    sourceDirectories.setFrom(files("src/main/java"))
+    executionData.setFrom(jacocoExecutionData)
+}
+
+tasks.register<JacocoCoverageVerification>("jacocoDebugCoverageVerification") {
+    dependsOn("testDebugUnitTest")
+    group = "verification"
+    description = "Fails if line coverage of the gated classes drops below 90%."
+    classDirectories.setFrom(jacocoClasses)
+    sourceDirectories.setFrom(files("src/main/java"))
+    executionData.setFrom(jacocoExecutionData)
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                value = "COVEREDRATIO"
+                minimum = "0.90".toBigDecimal()
+            }
+        }
+    }
+}
+
+licenseReport {
+    configurations = arrayOf("releaseRuntimeClasspath")
+    renderers = arrayOf(JsonReportRenderer())
+    excludeBoms = true
+}
+
+// Fails the build if anything that ships in the release APK carries a license
+// outside this permissive allowlist.
+tasks.register("verifyLicenses") {
+    dependsOn("generateLicenseReport")
+    group = "verification"
+    description = "Checks that all release runtime dependencies use allowed licenses."
+    val reportFile = layout.buildDirectory.file("reports/dependency-license/index.json")
+    inputs.file(reportFile)
+    doLast {
+        val root = groovy.json.JsonSlurper().parse(reportFile.get().asFile) as Map<*, *>
+        val dependencies = (root["dependencies"] as? List<*>)
+            ?.filterIsInstance<Map<*, *>>()
+            ?: emptyList<Map<*, *>>()
+        val allowed = listOf("Apache", "MIT", "BSD-3-Clause")
+        val rejected = dependencies.mapNotNull { dependency ->
+            val license = dependency["moduleLicense"] as? String ?: "UNKNOWN"
+            if (allowed.any { license.contains(it, ignoreCase = true) }) {
+                null
+            } else {
+                "${dependency["moduleName"]}:${dependency["moduleVersion"]} -> $license"
+            }
+        }
+        check(rejected.isEmpty()) {
+            "Dependencies with disallowed licenses:\n" + rejected.joinToString("\n")
+        }
+        println("All ${dependencies.size} release dependencies have allowed licenses")
+    }
 }

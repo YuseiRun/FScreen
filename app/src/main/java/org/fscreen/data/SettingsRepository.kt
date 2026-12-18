@@ -1,6 +1,7 @@
 package org.fscreen.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -14,11 +15,31 @@ enum class CaptureMode { ENTIRE_SCREEN, SINGLE_APP }
 
 enum class AudioSource { APP_AUDIO, MICROPHONE, OFF }
 
+enum class StreamQuality(val label: String, val maxLongEdge: Int?) {
+    AUTO("Auto", null),
+    P144("144p", 256),
+    P360("360p", 640),
+    P480("480p", 854),
+    P720("720p", 1280),
+    P1080("1080p", 1920),
+}
+
+enum class StreamFrameRate(val label: String, val fps: Int?) {
+    AUTO("Auto", null),
+    FPS15("15 fps", 15),
+    FPS24("24 fps", 24),
+    FPS30("30 fps", 30),
+    FPS60("60 fps", 60),
+}
+
 data class AppSettings(
     val favorites: List<Receiver> = emptyList(),
     val recent: Receiver? = null,
     val captureMode: CaptureMode = CaptureMode.ENTIRE_SCREEN,
     val audioSource: AudioSource = AudioSource.APP_AUDIO,
+    val quality: StreamQuality = StreamQuality.AUTO,
+    val frameRate: StreamFrameRate = StreamFrameRate.AUTO,
+    val catchUp: Boolean = true,
 )
 
 class SettingsRepository(private val context: Context) {
@@ -27,6 +48,9 @@ class SettingsRepository(private val context: Context) {
         val RECENT = stringPreferencesKey("recent")
         val CAPTURE_MODE = stringPreferencesKey("capture_mode")
         val AUDIO_SOURCE = stringPreferencesKey("audio_source")
+        val QUALITY = stringPreferencesKey("quality")
+        val FRAME_RATE = stringPreferencesKey("frame_rate")
+        val CATCH_UP = booleanPreferencesKey("catch_up")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -41,6 +65,13 @@ class SettingsRepository(private val context: Context) {
             audioSource = prefs[Keys.AUDIO_SOURCE]
                 ?.let { runCatching { AudioSource.valueOf(it) }.getOrNull() }
                 ?: AudioSource.APP_AUDIO,
+            quality = prefs[Keys.QUALITY]
+                ?.let { runCatching { StreamQuality.valueOf(it) }.getOrNull() }
+                ?: StreamQuality.AUTO,
+            frameRate = prefs[Keys.FRAME_RATE]
+                ?.let { runCatching { StreamFrameRate.valueOf(it) }.getOrNull() }
+                ?: StreamFrameRate.AUTO,
+            catchUp = prefs[Keys.CATCH_UP] ?: true,
         )
     }
 
@@ -102,5 +133,17 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAudioSource(source: AudioSource) {
         context.dataStore.edit { it[Keys.AUDIO_SOURCE] = source.name }
+    }
+
+    suspend fun setQuality(quality: StreamQuality) {
+        context.dataStore.edit { it[Keys.QUALITY] = quality.name }
+    }
+
+    suspend fun setFrameRate(frameRate: StreamFrameRate) {
+        context.dataStore.edit { it[Keys.FRAME_RATE] = frameRate.name }
+    }
+
+    suspend fun setCatchUp(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.CATCH_UP] = enabled }
     }
 }

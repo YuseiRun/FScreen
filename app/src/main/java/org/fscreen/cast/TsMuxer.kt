@@ -14,6 +14,18 @@ class TsMuxer(private val sink: (ByteArray) -> Unit) {
     private var videoFrames = 0L
     private var lastPcr90 = -1L
 
+    @Volatile
+    private var resyncPending = false
+
+    /**
+     * Catch-up: drop everything until the next video keyframe, then restart the
+     * stream (fresh continuity counters, PAT/PMT, PCR) so the receiver can
+     * recover cleanly instead of showing torn frames.
+     */
+    fun requestResync() {
+        resyncPending = true
+    }
+
     fun writePatPmt() {
         synchronized(lock) {
             writeSection(PID_PAT, buildPat())
@@ -34,6 +46,15 @@ class TsMuxer(private val sink: (ByteArray) -> Unit) {
 
     fun writeVideo(ptsUs: Long, data: ByteArray, keyFrame: Boolean, csd: ByteArray? = null) {
         synchronized(lock) {
+            if (resyncPending) {
+                if (!keyFrame) return
+                resyncPending = false
+                continuity.fill(0)
+                lastPcr90 = -1
+                videoFrames = 1
+                writeSection(PID_PAT, buildPat())
+                writeSection(PID_PMT, buildPmt())
+            }
             val pts90 = to90k(ptsUs)
             if (videoFrames % 30L == 0L) {
                 writeSection(PID_PAT, buildPat())
@@ -56,6 +77,7 @@ class TsMuxer(private val sink: (ByteArray) -> Unit) {
 
     fun writeAudio(ptsUs: Long, rawAac: ByteArray, sampleRate: Int, channels: Int) {
         synchronized(lock) {
+            if (resyncPending) return
             writePes(
                 PID_AUDIO,
                 0xC0,

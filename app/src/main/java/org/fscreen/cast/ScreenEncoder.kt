@@ -10,6 +10,8 @@ import android.media.projection.MediaProjection
 import android.os.Build
 import android.util.Log
 import android.view.WindowManager
+import org.fscreen.data.StreamFrameRate
+import org.fscreen.data.StreamQuality
 import java.nio.ByteBuffer
 import kotlin.math.max
 import kotlin.math.min
@@ -22,6 +24,8 @@ import kotlin.concurrent.thread
 class ScreenEncoder(
     private val context: Context,
     private val projection: MediaProjection,
+    private val quality: StreamQuality = StreamQuality.AUTO,
+    private val frameRate: StreamFrameRate = StreamFrameRate.AUTO,
     private val onFrame: (data: ByteArray, ptsUs: Long, keyFrame: Boolean, csd: ByteArray?) -> Unit,
 ) {
     private var codec: MediaCodec? = null
@@ -38,14 +42,18 @@ class ScreenEncoder(
 
     fun start() {
         if (running) return
-        val (w, h, dpi) = targetSize(context)
+        val maxLongEdge = quality.maxLongEdge ?: MAX_LONG_EDGE
+        val fps = frameRate.fps ?: DEFAULT_FRAME_RATE
+        val (w, h, dpi) = targetSize(context, maxLongEdge)
         width = w
         height = h
-        val bitrate = (w.toLong() * h * 4).toInt().coerceIn(2_000_000, 8_000_000)
+        val bitrate = (w.toLong() * h * fps * 0.12)
+            .toInt()
+            .coerceIn(1_000_000, 12_000_000)
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
-            setInteger(MediaFormat.KEY_FRAME_RATE, FRAME_RATE)
+            setInteger(MediaFormat.KEY_FRAME_RATE, fps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
         }
         val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
@@ -149,7 +157,7 @@ class ScreenEncoder(
         return bytes
     }
 
-    private fun targetSize(context: Context): Triple<Int, Int, Int> {
+    private fun targetSize(context: Context, maxLongEdge: Int): Triple<Int, Int, Int> {
         val dpi = context.resources.displayMetrics.densityDpi
         val screenWidth: Int
         val screenHeight: Int
@@ -168,7 +176,7 @@ class ScreenEncoder(
             screenHeight = metrics.heightPixels
         }
         val longest = max(screenWidth, screenHeight)
-        val scale = min(1f, MAX_LONG_EDGE.toFloat() / longest)
+        val scale = min(1f, maxLongEdge.toFloat() / longest)
         val w = ((screenWidth * scale).roundToInt() / 2 * 2).coerceAtLeast(320)
         val h = ((screenHeight * scale).roundToInt() / 2 * 2).coerceAtLeast(240)
         return Triple(w, h, dpi)
@@ -176,7 +184,7 @@ class ScreenEncoder(
 
     companion object {
         private const val TAG = "ScreenEncoder"
-        private const val FRAME_RATE = 30
+        private const val DEFAULT_FRAME_RATE = 30
         const val MAX_LONG_EDGE = 1280
     }
 }

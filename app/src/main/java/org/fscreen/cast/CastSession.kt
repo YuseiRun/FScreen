@@ -6,6 +6,8 @@ import android.util.Log
 import org.fscreen.data.AudioSource
 import org.fscreen.data.CaptureMode
 import org.fscreen.data.Receiver
+import org.fscreen.data.StreamFrameRate
+import org.fscreen.data.StreamQuality
 import org.fscreen.fcast.FcastClient
 import org.fscreen.fcast.FcastListener
 import org.fscreen.fcast.FcastV3Client
@@ -21,9 +23,12 @@ class CastSession(
     private val receiver: Receiver,
     @Suppress("unused") private val captureMode: CaptureMode,
     private val audioSource: AudioSource,
+    private val quality: StreamQuality,
+    private val frameRate: StreamFrameRate,
+    private val catchUp: Boolean,
     private val onEnded: (reason: String?) -> Unit,
 ) {
-    private val liveStream = LiveStream()
+    private val liveStream = LiveStream(if (catchUp) CATCH_UP_QUEUE else FULL_QUEUE)
     private val muxer = TsMuxer { liveStream.write(it) }
     private val server = LiveHttpServer(liveStream)
     private var screenEncoder: ScreenEncoder? = null
@@ -64,7 +69,10 @@ class CastSession(
             muxer.startStream()
             screenEncoder?.requestKeyFrame()
         }
-        liveStream.onOverflow = { screenEncoder?.requestKeyFrame() }
+        liveStream.onOverflow = {
+            if (catchUp) muxer.requestResync()
+            screenEncoder?.requestKeyFrame()
+        }
         liveStream.onClientDisconnected = {
             if (!stopped) onEnded("Stream closed")
         }
@@ -90,7 +98,7 @@ class CastSession(
         }
         fcast = client
 
-        val screen = ScreenEncoder(context, projection) { data, pts, key, csd ->
+        val screen = ScreenEncoder(context, projection, quality, frameRate) { data, pts, key, csd ->
             videoFrames++
             if (videoFrames <= 3 || videoFrames % 60L == 0L) {
                 Log.i(TAG, "video frame $videoFrames size=${data.size} key=$key pts=$pts")
@@ -142,5 +150,7 @@ class CastSession(
 
     companion object {
         private const val TAG = "CastSession"
+        private const val CATCH_UP_QUEUE = 128
+        private const val FULL_QUEUE = 512
     }
 }

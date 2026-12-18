@@ -56,6 +56,25 @@ class TsMuxerTest {
     }
 
     @Test
+    fun resyncDropsUntilNextKeyFrameAndRestartsStream() {
+        val packets = mutableListOf<ByteArray>()
+        val muxer = TsMuxer { packets.add(it) }
+        muxer.writeVideo(1_000_000, ByteArray(100), keyFrame = true)
+        packets.clear()
+
+        muxer.requestResync()
+        muxer.writeVideo(1_100_000, ByteArray(100), keyFrame = false)
+        muxer.writeAudio(1_100_000, ByteArray(50), 44100, 2)
+        assertTrue("nothing may be sent before the next keyframe", packets.isEmpty())
+
+        muxer.writeVideo(1_200_000, ByteArray(100), keyFrame = true)
+        val pids = packets.map {
+            ((it[1].toInt() and 0x1F) shl 8) or (it[2].toInt() and 0xFF)
+        }.distinct()
+        assertEquals(listOf(0, 0x1000, 0x101), pids)
+    }
+
+    @Test
     fun adtsHeaderHasSyncAndLength() {
         val raw = ByteArray(100)
         val adts = Adts.wrap(raw, 44100, 2)
