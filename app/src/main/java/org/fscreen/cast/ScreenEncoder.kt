@@ -24,8 +24,8 @@ import kotlin.concurrent.thread
 class ScreenEncoder(
     private val context: Context,
     private val projection: MediaProjection,
-    private val quality: StreamQuality = StreamQuality.AUTO,
-    private val frameRate: StreamFrameRate = StreamFrameRate.AUTO,
+    private var quality: StreamQuality = StreamQuality.AUTO,
+    private var frameRate: StreamFrameRate = StreamFrameRate.AUTO,
     private val onFrame: (data: ByteArray, ptsUs: Long, keyFrame: Boolean, csd: ByteArray?) -> Unit,
 ) {
     private var codec: MediaCodec? = null
@@ -40,9 +40,10 @@ class ScreenEncoder(
     @Volatile var height: Int = 0
         private set
 
+    @Synchronized
     fun start() {
         if (running) return
-        val maxLongEdge = quality.maxLongEdge ?: MAX_LONG_EDGE
+        val maxLongEdge = quality.maxLongEdge ?: AUTO_MAX_LONG_EDGE
         val fps = frameRate.fps ?: DEFAULT_FRAME_RATE
         val (w, h, dpi) = targetSize(context, maxLongEdge)
         width = w
@@ -86,6 +87,22 @@ class ScreenEncoder(
         }
     }
 
+    /**
+     * Restarts the video encoder at a different resolution. Used by Auto
+     * quality when the receiver falls behind. The muxer keeps running, so the
+     * receiver just sees a new SPS/PPS and keyframe.
+     */
+    @Synchronized
+    fun changeQuality(newQuality: StreamQuality) {
+        if (quality == newQuality) return
+        quality = newQuality
+        if (running) {
+            stop()
+            start()
+        }
+    }
+
+    @Synchronized
     fun stop() {
         running = false
         runCatching { virtualDisplay?.release() }
@@ -95,6 +112,7 @@ class ScreenEncoder(
         runCatching { codec?.stop() }
         runCatching { codec?.release() }
         codec = null
+        csd = null
         drainThread?.interrupt()
         drainThread = null
     }
@@ -186,5 +204,6 @@ class ScreenEncoder(
         private const val TAG = "ScreenEncoder"
         private const val DEFAULT_FRAME_RATE = 30
         const val MAX_LONG_EDGE = 1280
+        private const val AUTO_MAX_LONG_EDGE = 854 // 480p starting point for Auto
     }
 }

@@ -43,9 +43,12 @@ with Kodi's add-on, which only implements media playback.
   is picked in the system dialog).
 - Audio from app playback (`AudioPlaybackCapture`), the microphone, or off.
 - Stream tuning: quality (Auto, 144p–1080p), frame rate (Auto, 15/24/30/60 fps)
-  and a catch-up toggle. Auto picks 720p30 once per cast and does not keep
-  re-evaluating. Catch-up drops frames to stay live and is on by default -
-  leaving it on is recommended.
+  and a catch-up toggle. Auto starts at 480p30 and steps the quality down
+  (360p, then 144p) if the receiver falls behind. Catch-up drops frames to stay
+  live; it is off by default because it can cause visible tearing on some
+  receivers.
+- Phone media audio is muted while casting app audio, and restored when the
+  cast ends.
 - mDNS receiver discovery, a /24 network scan for receivers that don't advertise
   over mDNS, plus manual IP entry (Kodi's address can always be added by hand).
 - Favorites (renamable) and a "most recent receiver" shortcut.

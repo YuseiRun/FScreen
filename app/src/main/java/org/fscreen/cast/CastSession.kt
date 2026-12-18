@@ -1,6 +1,7 @@
 package org.fscreen.cast
 
 import android.content.Context
+import android.media.AudioManager
 import android.media.projection.MediaProjection
 import android.util.Log
 import org.fscreen.data.AudioSource
@@ -12,6 +13,7 @@ import org.fscreen.fcast.FcastClient
 import org.fscreen.fcast.FcastListener
 import org.fscreen.fcast.FcastV3Client
 import org.fscreen.fcast.FcastV4Client
+import kotlin.concurrent.thread
 
 /**
  * One live cast: screen/audio capture -> MPEG-TS -> local HTTP -> FCast v3
@@ -38,6 +40,8 @@ class CastSession(
     @Volatile private var stopped = false
     @Volatile private var playSent = false
     private var videoFrames = 0L
+    private var autoThread: Thread? = null
+    private var mutedByUs = false
     private var url: String = ""
 
     private val listener = object : FcastListener {
@@ -109,6 +113,7 @@ class CastSession(
         screen.start()
 
         if (audioSource != AudioSource.OFF) {
+            mutePhoneIfNeeded()
             val audio = AudioEncoder(context, projection, audioSource) { aac, pts, rate, channels ->
                 muxer.writeAudio(pts, aac, rate, channels)
             }
@@ -126,11 +131,15 @@ class CastSession(
         )
         Log.i(TAG, "Casting to ${receiver.label} at $url")
         maybePlay()
+        startAutoQualityMonitor()
     }
 
     fun stop() {
         if (stopped) return
         stopped = true
+        autoThread?.interrupt()
+        autoThread = null
+        restorePhoneVolume()
         runCatching { fcast?.close() }
         fcast = null
         runCatching { audioEncoder?.stop() }
@@ -148,9 +157,59 @@ class CastSession(
         client.play("video/mp2t", url, "FScreen")
     }
 
+    /**
+     * Auto quality: starts at 480p and steps down (360p, then 144p) when the
+     * receiver has been unable to keep up for a while. It never steps back up,
+     * to avoid oscillating.
+     */
+    private fun startAutoQualityMonitor() {
+        if (quality != StreamQuality.AUTO) return
+        autoThread = thread(name = "fscreen-auto-quality") {
+            var level = StreamQuality.P480
+            try {
+                while (!stopped) {
+                    Thread.sleep(AUTO_CHECK_INTERVAL_MS)
+                    if (stopped || !liveStream.hasClient()) continue
+                    if (liveStream.backlog() <= AUTO_HIGH_WATERMARK) continue
+                    val next = when (level) {
+                        StreamQuality.P480 -> StreamQuality.P360
+                        StreamQuality.P360 -> StreamQuality.P144
+                        else -> null
+                    } ?: continue
+                    level = next
+                    Log.i(TAG, "Auto quality: receiver is behind, dropping to ${next.label}")
+                    screenEncoder?.changeQuality(next)
+                }
+            } catch (_: InterruptedException) {
+                // session stopped
+            }
+        }
+    }
+
+    private fun mutePhoneIfNeeded() {
+        if (audioSource != AudioSource.APP_AUDIO) return
+        val audioManager = context.getSystemService(AudioManager::class.java) ?: return
+        if (audioManager.isStreamMute(AudioManager.STREAM_MUSIC)) return
+        runCatching {
+            audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
+            mutedByUs = true
+        }
+    }
+
+    private fun restorePhoneVolume() {
+        if (!mutedByUs) return
+        mutedByUs = false
+        val audioManager = context.getSystemService(AudioManager::class.java) ?: return
+        runCatching {
+            audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
+        }
+    }
+
     companion object {
         private const val TAG = "CastSession"
         private const val CATCH_UP_QUEUE = 128
         private const val FULL_QUEUE = 512
+        private const val AUTO_CHECK_INTERVAL_MS = 5000L
+        private const val AUTO_HIGH_WATERMARK = 150
     }
 }

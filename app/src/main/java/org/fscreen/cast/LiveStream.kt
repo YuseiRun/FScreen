@@ -32,6 +32,10 @@ class LiveStream(private val capacity: Int = 512) {
         onClientConnected?.invoke()
     }
 
+    fun backlog(): Int = queue.size
+
+    fun hasClient(): Boolean = output != null
+
     fun write(bytes: ByteArray) {
         if (output == null) return
         if (!queue.offer(bytes)) {
