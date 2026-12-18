@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- Cast screen with a cut-out "f" -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M3,5h18v11h-18zM10.2,7h4.8v2h-2.8v1.4h2v2h-2v2.2h-2z" />
+
+    <!-- Cast waves -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M3,20.5v1.5h1.5c0,-0.8 -0.7,-1.5 -1.5,-1.5zM3,18.3v1.3c1.3,0 2.4,1.1 2.4,2.4h1.3c0,-2 -1.7,-3.7 -3.7,-3.7zM3,16.2v1.3c2.5,0 4.5,2 4.5,4.5h1.3c0,-3.2 -2.6,-5.8 -5.8,-5.8z" />
+
+    <!-- Heart badge -->
+    <group
+        android:scaleX="0.28"
+        android:scaleY="0.28"
+        android:translateX="16.1"
+        android:translateY="17.1">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M12,21.35l-1.45,-1.32C5.4,15.36 2,12.28 2,8.5 2,5.42 4.42,3 7.5,3c1.74,0 3.41,0.81 4.5,2.09C13.09,3.81 14.76,3 16.5,3 19.58,3 22,5.42 22,8.5c0,3.78 -3.4,6.86 -8.55,11.54L12,21.35z" />
+    </group>
+</vector>

@@ -16,12 +16,15 @@ data class Receiver(
     val protocol: Int = 0,
     val fingerprint: String? = null,
     val manual: Boolean = false,
+    val customName: String? = null,
 ) {
     val displayAddress: String
         get() = if (port == 46899) address else "$address:$port"
 
     val label: String
-        get() = if (name.isBlank() || name == address) address else name
+        get() = customName?.takeIf { it.isNotBlank() }
+            ?: name.takeIf { it.isNotBlank() && it != address }
+            ?: address
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -31,6 +34,7 @@ data class Receiver(
         put("protocol", protocol)
         put("manual", manual)
         fingerprint?.let { put("fingerprint", it) }
+        customName?.let { put("customName", it) }
     }
 
     companion object {
@@ -47,6 +51,7 @@ data class Receiver(
                 protocol = obj.optInt("protocol", 0),
                 fingerprint = fingerprint,
                 manual = obj.optBoolean("manual", false),
+                customName = obj.optString("customName").takeIf { it.isNotBlank() },
             )
         }
 

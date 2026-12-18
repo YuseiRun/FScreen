@@ -3,28 +3,42 @@ package org.fscreen.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -37,7 +51,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import org.fscreen.R
 import org.fscreen.cast.CastState
 import org.fscreen.data.AppSettings
 import org.fscreen.data.AudioSource
@@ -59,6 +77,7 @@ fun HomeScreen(
     error: String?,
     onDismissError: () -> Unit,
     onToggleFavorite: (Receiver) -> Unit,
+    onRename: (Receiver, String?) -> Unit,
     onCast: (Receiver) -> Unit,
     onStop: () -> Unit,
     onCaptureModeChange: (CaptureMode) -> Unit,
@@ -93,27 +112,36 @@ fun HomeScreen(
         ?: rows.firstOrNull()?.first
 
     var showAdd by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
+    var renameTarget by remember { mutableStateOf<Receiver?>(null) }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = { TopAppBar(title = { Text("FScreen") }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("FScreen") },
+                actions = {
+                    IconButton(onClick = { showAbout = true }) {
+                        Icon(Icons.Filled.Info, contentDescription = "About")
+                    }
+                },
+            )
+        },
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (!localNetworkGranted) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
-                    ),
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = MaterialTheme.shapes.medium,
                 ) {
                     Column(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
@@ -122,7 +150,7 @@ fun HomeScreen(
                         )
                         Text(
                             "FScreen needs it to find and reach FCast receivers on your Wi-Fi.",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = onRequestLocalNetwork) { Text("Turn on") }
@@ -133,60 +161,71 @@ fun HomeScreen(
             }
 
             if (session != null) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
-                    ),
-                ) {
+                ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(session.receiver.label, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "Casting${if (session.audio) " · audio" else " · video only"}",
+                                "Casting${if (session.audio) " · audio + video" else " · video only"}",
                                 style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        OutlinedButton(onClick = onStop) { Text("Stop") }
+                        FilledTonalButton(onClick = onStop) { Text("Stop") }
                     }
                 }
             }
 
-            Text("Share as", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
+            Text(
+                "Share as",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                SegmentedButton(
                     selected = settings.captureMode == CaptureMode.ENTIRE_SCREEN,
                     onClick = { onCaptureModeChange(CaptureMode.ENTIRE_SCREEN) },
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                     label = { Text("Entire screen") },
                 )
-                FilterChip(
+                SegmentedButton(
                     selected = settings.captureMode == CaptureMode.SINGLE_APP,
                     onClick = { onCaptureModeChange(CaptureMode.SINGLE_APP) },
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                     label = { Text("Single app") },
                 )
             }
 
-            Text("Audio", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
+            Text(
+                "Audio",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                SegmentedButton(
                     selected = settings.audioSource == AudioSource.APP_AUDIO,
                     onClick = { onAudioSourceChange(AudioSource.APP_AUDIO) },
-                    label = { Text("App audio") },
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
+                    label = { Text("App") },
                 )
-                FilterChip(
+                SegmentedButton(
                     selected = settings.audioSource == AudioSource.MICROPHONE,
                     onClick = { onAudioSourceChange(AudioSource.MICROPHONE) },
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
                     label = { Text("Mic") },
                 )
-                FilterChip(
+                SegmentedButton(
                     selected = settings.audioSource == AudioSource.OFF,
                     onClick = { onAudioSourceChange(AudioSource.OFF) },
+                    shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
                     label = { Text("Off") },
                 )
             }
+
+            HorizontalDivider()
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -194,7 +233,7 @@ fun HomeScreen(
             ) {
                 Text(
                     "Receivers",
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(onClick = onScan, enabled = !scanning) {
@@ -203,7 +242,9 @@ fun HomeScreen(
                 TextButton(onClick = { showAdd = true }) { Text("Add") }
             }
 
-            if (scanMessage != null) {
+            if (scanning) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            } else if (scanMessage != null) {
                 Text(
                     scanMessage,
                     style = MaterialTheme.typography.bodySmall,
@@ -214,53 +255,81 @@ fun HomeScreen(
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 8.dp),
             ) {
                 if (rows.isEmpty()) {
                     item {
-                        Text(
-                            "No receivers yet. Make sure the Kodi FCast add-on is running, or add its address.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_cast),
+                                contentDescription = null,
+                                modifier = Modifier.size(48.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text("No receivers yet", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Start the FCast add-on in Kodi, then tap Scan. You can also add an address by hand.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 }
                 items(rows, key = { it.first.id }) { (receiver, favorite) ->
-                    Card(
+                    val isSelected = receiver.id == selected?.id
+                    ElevatedCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { selectedId = receiver.id },
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (receiver.id == selected?.id) {
-                                MaterialTheme.colorScheme.primaryContainer
+                        colors = CardDefaults.elevatedCardColors(
+                            containerColor = if (isSelected) {
+                                MaterialTheme.colorScheme.secondaryContainer
                             } else {
-                                MaterialTheme.colorScheme.surface
+                                MaterialTheme.colorScheme.surfaceContainerHigh
                             }
                         ),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(receiver.label, style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    "${receiver.displayAddress} · ${protocolLabel(receiver.protocol)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            IconButton(onClick = { onToggleFavorite(receiver) }) {
+                        ListItem(
+                            headlineContent = { Text(receiver.label) },
+                            supportingContent = {
+                                Text("${receiver.displayAddress} · ${protocolLabel(receiver.protocol)}")
+                            },
+                            leadingContent = {
                                 Icon(
-                                    Icons.Filled.Star,
-                                    contentDescription = if (favorite) "Remove favorite" else "Favorite",
-                                    tint = if (favorite) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
+                                    painter = painterResource(R.drawable.ic_cast),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
                                 )
-                            }
-                        }
+                            },
+                            trailingContent = {
+                                Row {
+                                    IconButton(onClick = { onToggleFavorite(receiver) }) {
+                                        Icon(
+                                            Icons.Filled.Favorite,
+                                            contentDescription = if (favorite) "Remove favorite" else "Favorite",
+                                            tint = if (favorite) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                        )
+                                    }
+                                    if (favorite) {
+                                        IconButton(onClick = { renameTarget = receiver }) {
+                                            Icon(Icons.Filled.Edit, contentDescription = "Rename favorite")
+                                        }
+                                    }
+                                }
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        )
                     }
                 }
             }
@@ -272,6 +341,12 @@ fun HomeScreen(
                     .fillMaxWidth()
                     .padding(bottom = 16.dp),
             ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_cast),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
                 Text(selected?.let { "Cast to ${it.label}" } ?: "Cast")
             }
         }
@@ -321,6 +396,60 @@ fun HomeScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showAdd = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    renameTarget?.let { target ->
+        var name by remember(target.id, target.customName) {
+            mutableStateOf(target.customName ?: "")
+        }
+        AlertDialog(
+            onDismissRequest = { renameTarget = null },
+            title = { Text("Rename favorite") },
+            text = {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Name") },
+                    placeholder = { Text(target.name) },
+                    singleLine = true,
+                    supportingText = { Text("Leave empty to use the receiver's name") },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onRename(target, name.trim().ifEmpty { null })
+                    renameTarget = null
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameTarget = null }) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (showAbout) {
+        AlertDialog(
+            onDismissRequest = { showAbout = false },
+            title = { Text("About FScreen") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "An independent community implementation of the FCast protocol. " +
+                            "It is not affiliated with FUTO. FCast is a registered trademark of FUTO.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        "Casting is a live video stream, so expect several seconds of latency " +
+                            "between the phone and the receiver.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAbout = false }) { Text("Close") }
             },
         )
     }

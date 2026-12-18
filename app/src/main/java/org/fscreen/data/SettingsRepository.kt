@@ -62,15 +62,37 @@ class SettingsRepository(private val context: Context) {
             val index = current.indexOfFirst { it.id == receiver.id }
             if (index >= 0) {
                 val updated = current.toMutableList()
-                updated[index] = receiver
+                updated[index] = receiver.copy(customName = current[index].customName)
                 prefs[Keys.FAVORITES] = Receiver.encodeList(updated)
+            }
+        }
+    }
+
+    /** Sets (or clears, with null/blank) the user-chosen name of a favorite. */
+    suspend fun renameFavorite(id: String, customName: String?) {
+        val name = customName?.trim()?.takeIf { it.isNotEmpty() }
+        context.dataStore.edit { prefs ->
+            val favorites = Receiver.decodeList(prefs[Keys.FAVORITES]).map {
+                if (it.id == id) it.copy(customName = name) else it
+            }
+            prefs[Keys.FAVORITES] = Receiver.encodeList(favorites)
+            prefs[Keys.RECENT]?.let { raw ->
+                val recent = Receiver.decodeList("[$raw]").firstOrNull()
+                if (recent != null && recent.id == id) {
+                    prefs[Keys.RECENT] = recent.copy(customName = name).toJson().toString()
+                }
             }
         }
     }
 
     suspend fun rememberRecent(receiver: Receiver) {
         context.dataStore.edit { prefs ->
-            prefs[Keys.RECENT] = receiver.toJson().toString()
+            val existing = prefs[Keys.RECENT]?.let { raw ->
+                Receiver.decodeList("[$raw]").firstOrNull()
+            }
+            val customName = receiver.customName
+                ?: existing?.takeIf { it.id == receiver.id }?.customName
+            prefs[Keys.RECENT] = receiver.copy(customName = customName).toJson().toString()
         }
     }
 

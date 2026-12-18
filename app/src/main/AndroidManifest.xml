@@ -58,7 +58,7 @@
             android:name=".tile.FavoriteTile1"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_tile_star"
+            android:icon="@drawable/ic_tile_favorite"
             android:label="FScreen favorite 1"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -70,7 +70,7 @@
             android:name=".tile.FavoriteTile2"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_tile_star"
+            android:icon="@drawable/ic_tile_favorite"
             android:label="FScreen favorite 2"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -82,7 +82,7 @@
             android:name=".tile.FavoriteTile3"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_tile_star"
+            android:icon="@drawable/ic_tile_favorite"
             android:label="FScreen favorite 3"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -94,7 +94,7 @@
             android:name=".tile.FavoriteTile4"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_tile_star"
+            android:icon="@drawable/ic_tile_favorite"
             android:label="FScreen favorite 4"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>

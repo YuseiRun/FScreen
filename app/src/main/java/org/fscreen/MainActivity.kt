@@ -65,6 +65,9 @@ class MainActivity : ComponentActivity() {
                     onToggleFavorite = { receiver ->
                         lifecycleScope.launch { app.settings.toggleFavorite(receiver) }
                     },
+                    onRename = { receiver, name ->
+                        lifecycleScope.launch { app.settings.renameFavorite(receiver.id, name) }
+                    },
                     onCast = { receiver -> openCast(receiver) },
                     onStop = { CastService.stop(this@MainActivity) },
                     onCaptureModeChange = { mode ->

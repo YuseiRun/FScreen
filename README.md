@@ -11,6 +11,11 @@
 A minimal Android screen caster for FCast receivers: share the whole screen or a
 single app, with audio, and control it from Quick Settings tiles.
 
+> **Trademark notice:** FScreen is an independent community implementation of
+> the FCast protocol. It is not affiliated with FUTO. FCast is a registered
+> trademark of FUTO. The app does not use the FCast logo and is not named after
+> the FCast product.
+
 The app captures your screen, encodes it to H.264/AAC, muxes it into a live
 MPEG-TS stream, serves that stream over your LAN, and tells the receiver to play
 the URL. It speaks both FCast transports:
@@ -39,7 +44,7 @@ with Kodi's add-on, which only implements media playback.
 - Audio from app playback (`AudioPlaybackCapture`), the microphone, or off.
 - mDNS receiver discovery, a /24 network scan for receivers that don't advertise
   over mDNS, plus manual IP entry (Kodi's address can always be added by hand).
-- Favorites and a "most recent receiver" shortcut.
+- Favorites (renamable) and a "most recent receiver" shortcut.
 - One main Quick Settings tile (cast/stop, auto-connects to the recent receiver)
   and up to four favorite tiles, enabled as favorites are added.
 - No accounts, no cloud, no analytics: everything stays on the LAN.
