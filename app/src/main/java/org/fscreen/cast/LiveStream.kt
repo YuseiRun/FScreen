@@ -79,9 +79,6 @@ class LiveStream {
     }
 
     companion object {
-        // Keep only ~1 second of video buffered. If the receiver falls behind,
-        // dropping to the latest keyframe keeps the stream live instead of
-        // growing an ever longer delay.
-        private const val QUEUE_CAPACITY = 32
+        private const val QUEUE_CAPACITY = 512
     }
 }
